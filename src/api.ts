@@ -36,7 +36,7 @@ export type OrderStatus = "draft" | "in_queue" | "new" | "in_transit" | "partial
 /** What is sent. */
 export type PackageType = "parcel" | "pallet";
 
-/** Where one parcel stands. `delivery_ready` waits at a locker or parcel shop; `completed` is delivered. */
+/** Where one parcel stands. `delivery_ready` is out for delivery; `completed` is delivered. */
 export type ParcelStatus = "draft" | "in_queue" | "new" | "prepared" | "accepted" | "in_transit" | "delivery_ready" | "completed" | "cancelled" | "refunded" | "problem" | "refund_failed";
 
 /** Where refunded money goes: the Ecoparcel balance, or the card that paid. */
