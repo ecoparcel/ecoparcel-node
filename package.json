@@ -1,0 +1,22 @@
+{
+  "name": "@ecoparcel/sdk",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "TypeScript client of the Ecoparcel API: prices, orders, labels, lockers and tracking",
+  "author": "Ecoparcel",
+  "homepage": "https://www.ecoparcel.eu/docs/",
+  "repository": { "type": "git", "url": "git+https://github.com/ecoparcel/ecoparcel-node.git" },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.examples.json",
+    "test": "node --test"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}
