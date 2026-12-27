@@ -3,7 +3,7 @@ import { Ecoparcel } from "@ecoparcel/sdk";
 
 const client = new Ecoparcel({ apiKey: process.env.ECOPARCEL_API_KEY });
 const quote = await client.getQuote({
-  shipper: { country: "LT", postcode: "07150" },
+  shipper: { country: "ES", postcode: "28013" },
   consignee: { country: "DE", postcode: "10115" },
   parcels: [{ weight: 2, length: 30, width: 20, height: 10 }],
 });

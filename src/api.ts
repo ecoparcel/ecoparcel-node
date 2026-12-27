@@ -1,6 +1,6 @@
 import type { RequestOptions, Send, WriteOptions } from "./transport.js";
 
-export const SDK_VERSION = "0.1.0";
+export const SDK_VERSION = "1.0.0";
 export const API_VERSION = "2.0.0";
 
 /** Known values, plus any the API adds later. */
