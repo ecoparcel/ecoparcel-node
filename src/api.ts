@@ -1,6 +1,6 @@
 import type { RequestOptions, Send, WriteOptions } from "./transport.js";
 
-export const SDK_VERSION = "1.0.0";
+export const SDK_VERSION = "1.1.0";
 export const API_VERSION = "2.0.0";
 
 /** Known values, plus any the API adds later. */
@@ -60,6 +60,58 @@ export type UnavailableReason = "route_not_served" | "postcode_not_served" | "to
 /** Events a webhook endpoint can receive. */
 export type WebhookEventType = "order.paid" | "order.booked" | "label.ready" | "tracking.updated" | "order.delivered" | "order.cancelled" | "order.refunded" | "surcharge.added";
 
+/** An address to save in My Addresses. */
+export interface AddressCreate {
+  /** Street, house and flat in one line. */
+  address: string;
+  /** City. */
+  city: string;
+  /** Person the courier asks for. */
+  contact_name: string;
+  /** Two-letter country code. */
+  country: string;
+  /** Email address. */
+  email: string;
+  /** Phone number. Without a country code it is read as a number of `country`. */
+  phone: string;
+  /** Postcode as written locally. */
+  postcode: string;
+  /** Company name. */
+  company?: string | null;
+  /** County or region, where the country uses one. */
+  county?: string | null;
+  /** Mark it as the default recipient. The one before stops being it. */
+  is_default_recipient?: boolean | null;
+  /** Make it the sender of every order that names none. The one before stops being it. */
+  is_default_sender?: boolean | null;
+}
+
+/** What to change on a saved address. What you leave out stays; an empty text clears `company` or `county`. */
+export interface AddressUpdate {
+  /** Street, house and flat in one line. */
+  address?: string | null;
+  /** City. */
+  city?: string | null;
+  /** Company name. */
+  company?: string | null;
+  /** Person the courier asks for. */
+  contact_name?: string | null;
+  /** Two-letter country code. */
+  country?: string | null;
+  /** County or region, where the country uses one. */
+  county?: string | null;
+  /** Email address. */
+  email?: string | null;
+  /** `true` marks it as the default recipient. The one before stops being it. */
+  is_default_recipient?: boolean | null;
+  /** `true` makes it the sender of every order that names none. The one before stops being it. */
+  is_default_sender?: boolean | null;
+  /** Phone number. Without a country code it is read as a number of `country`. */
+  phone?: string | null;
+  /** Postcode as written locally. */
+  postcode?: string | null;
+}
+
 /** The whole declaration. It replaces an earlier one. */
 export interface CustomsInput {
   /** The importer. */
@@ -86,7 +138,7 @@ export interface CustomsItemInput {
   origin_country: string;
   /** Number of pieces. */
   quantity: number;
-  /** Value of one piece in EUR. */
+  /** Value of one piece, in the `currency` of the call. Without one it is EUR. */
   unit_value: string;
   /** Barcode number (EAN, UPC). */
   gtin?: string | null;
@@ -106,26 +158,52 @@ export interface CustomsPartyInput {
   tax_ids?: ReadonlyArray<TaxIdInput>;
 }
 
-/** One end of a shipment. */
+/** A product to send. Weight, sizes and value are of one piece. */
+export interface Item {
+  /** Its name. The names of the products in a parcel become its `description`. */
+  name: string;
+  /** How many pieces. */
+  quantity: number;
+  /** Weight of one piece in kilograms. */
+  weight: number;
+  /** Height of one piece in centimetres. */
+  height?: number | null;
+  /** Length of one piece in centimetres. */
+  length?: number | null;
+  /** Value of one piece, in the `currency` of the call. Without one it is EUR. */
+  value?: string | null;
+  /** Width of one piece in centimetres. */
+  width?: number | null;
+}
+
+/** The products of one shipment. */
+export interface ItemsToPack {
+  /** Every product of the shipment. */
+  items: ReadonlyArray<Item>;
+  /** Currency of every `value` in this call and in its answer. Nothing is converted. Empty means EUR. */
+  currency?: string | null;
+}
+
+/** One end of a shipment. The sender needs every field but `company` and `county`. So does the recipient when the order is paid; an unpaid order can do with the country. */
 export interface OrderAddress {
-  /** Street, house and flat in one line. */
-  address: string;
-  /** City. */
-  city: string;
-  /** Person the courier asks for. */
-  contact_name: string;
   /** Two-letter country code. */
   country: string;
-  /** Gets the tracking messages. */
-  email: string;
-  /** Phone number with country code. */
-  phone: string;
-  /** Postcode as written locally. */
-  postcode: string;
+  /** Street, house and flat in one line. */
+  address?: string;
+  /** City. */
+  city?: string;
   /** Company name. */
   company?: string | null;
+  /** Person the courier asks for. */
+  contact_name?: string;
   /** County or region, where the country uses one. */
   county?: string | null;
+  /** Gets the tracking messages. */
+  email?: string;
+  /** Phone number. Without a country code it is read as a number of `country`. */
+  phone?: string;
+  /** Postcode as written locally. */
+  postcode?: string;
 }
 
 /** An empty body cancels and refunds to the balance. */
@@ -138,12 +216,14 @@ export interface OrderCancel {
 
 /** A new order. Sender and parcels can be left out when you have a default for them. */
 export interface OrderCreate {
-  /** Who receives. */
+  /** Who receives. Without `pay` the country is enough and the rest can come later. */
   consignee: OrderAddress;
   /** Extras to buy with the order. */
   add_ons?: ReadonlyArray<AddOn>;
   /** Pickup day. Empty means the first possible one. */
   collection_date?: string | null;
+  /** Currency of this call: of every `value` of `parcels` and `unit_value` of `customs`. We turn them into EUR at our daily rate. Empty means EUR. Prices, `expected_total` and every charge stay in EUR. */
+  currency?: string | null;
   /** Declaration for a route out of the EU. Needed before the order is paid. */
   customs?: CustomsInput | null;
   /** The total you showed your customer, in EUR. If the price is no longer this, nothing is charged. */
@@ -196,6 +276,8 @@ export interface OrderUpdate {
   consignee?: OrderAddress | null;
   /** Where the parcel is collected: an `id` from `GET /service-points`. */
   consignee_point?: string | null;
+  /** Currency of this call: of every `value` of `parcels` and `unit_value` of `customs`. We turn them into EUR at our daily rate. Empty means EUR. Prices, `expected_total` and every charge stay in EUR. */
+  currency?: string | null;
   /** Replaces the whole declaration. */
   customs?: CustomsInput | null;
   /** Replaces every parcel. */
@@ -212,6 +294,46 @@ export interface OrderUpdate {
   variant?: ServiceVariant | null;
 }
 
+/** A package to save in My Packages. */
+export interface PackageCreate {
+  /** Height in centimetres. */
+  height: number;
+  /** Length in centimetres. */
+  length: number;
+  /** Its name. */
+  name: string;
+  /** Weight in kilograms, used when a call names none. At least 1. */
+  weight: number;
+  /** Width in centimetres. */
+  width: number;
+  /** Make it the default package. The one before stops being it. */
+  is_default?: boolean | null;
+  /** Percent of the volume kept for packing material, 0 to 50. Empty means 10. */
+  packing_share?: number | null;
+  /** Value in EUR, used when a call names none. Empty means 1.00. */
+  value?: string | null;
+}
+
+/** What to change on a package. What you leave out stays. */
+export interface PackageUpdate {
+  /** Height in centimetres. */
+  height?: number | null;
+  /** `true` makes it the default package. The one before stops being it. */
+  is_default?: boolean | null;
+  /** Length in centimetres. */
+  length?: number | null;
+  /** Its name. */
+  name?: string | null;
+  /** Percent of the volume kept for packing material, 0 to 50. */
+  packing_share?: number | null;
+  /** Value in EUR, used when a call names none. */
+  value?: string | null;
+  /** Weight in kilograms, used when a call names none. At least 1. */
+  weight?: number | null;
+  /** Width in centimetres. */
+  width?: number | null;
+}
+
 /** One parcel or pallet, packaging included. What you leave out comes from your default package in My Packages. */
 export interface Parcel {
   /** What is inside, in a few words. */
@@ -220,7 +342,7 @@ export interface Parcel {
   height?: number | null;
   /** Length in centimetres. */
   length?: number | null;
-  /** Value of the contents in EUR. */
+  /** Value of the contents, in the `currency` of the call. Without one it is EUR. */
   value?: string | null;
   /** Weight in kilograms. */
   weight?: number | null;
@@ -244,7 +366,7 @@ export interface QuoteAddress {
   county?: string | null;
   /** Gets the tracking messages. */
   email?: string;
-  /** Phone number with country code. */
+  /** Phone number. Without a country code it is read as a number of `country`. */
   phone?: string;
   /** Postcode as written locally. */
   postcode?: string | null;
@@ -256,6 +378,8 @@ export interface QuoteCreate {
   consignee: QuoteAddress;
   /** Pickup day. Empty means the first possible one. */
   collection_date?: string | null;
+  /** Currency of this call, at our daily rate: every `value` you send is in it, and so are the prices of the answer. Empty means EUR. `expected_total` of an order and every charge are in EUR. */
+  currency?: string | null;
   /** Parcels or pallets. */
   package_type?: PackageType;
   /** One entry for every parcel or pallet, at most 20. Needed unless you have a default package in My Packages. */
@@ -332,6 +456,56 @@ export interface Cancellation {
   refund?: Money | null;
   /** Where the money went. A card refund that is not possible stays on the balance. */
   refunded_to?: Open<RefundTo> | null;
+}
+
+/** A parcel your products travel in. Send its size, weight, `description` and `value` as one entry of `parcels` in a price or an order, with the same `currency`. */
+export interface EstimatedParcel {
+  /** Height in centimetres. */
+  height: number;
+  /** Length in centimetres. */
+  length: number;
+  /** Weight of all its products in kilograms. */
+  weight: number;
+  /** Width in centimetres. */
+  width: number;
+  /** What is inside, from the names of the products. */
+  description?: string | null;
+  /** Name of that package. */
+  name?: string | null;
+  /** Id of the package of My Packages it is in. Empty for a size of its own. */
+  package?: string | null;
+  /** Value of all its products, in the `currency` of the call. Without one it is EUR. When no product has a value above 0 it is the one of your default package, or empty: the order then fills it in. */
+  value?: string | null;
+}
+
+/** How we would pack your products. */
+export interface EstimatedParcels {
+  /** Every parcel of the shipment. */
+  parcels: Array<EstimatedParcel>;
+}
+
+/** An address on the map. What the map does not know is empty. */
+export interface FoundAddress {
+  /** The whole address in one line, to show in a list. */
+  label: string;
+  /** Latitude. */
+  latitude: number;
+  /** Longitude. */
+  longitude: number;
+  /** Street and number. */
+  address?: string | null;
+  /** City. */
+  city?: string | null;
+  /** Two-letter country code. */
+  country?: string | null;
+  /** Postcode. */
+  postcode?: string | null;
+}
+
+/** The addresses that match, best match first. */
+export interface FoundAddresses {
+  /** Best match first. Empty when nothing matches. */
+  items: Array<FoundAddress>;
 }
 
 /** The label can be downloaded. */
@@ -538,12 +712,48 @@ export interface OrderSummary {
   reference?: string | null;
 }
 
+/** A package of My Packages. */
+export interface Package {
+  /** Height in centimetres. */
+  height: number;
+  /** Package id. */
+  id: string;
+  /** True for the default package. */
+  is_default: boolean;
+  /** Length in centimetres. */
+  length: number;
+  /** Its name. */
+  name: string;
+  /** Percent of the volume kept for packing material. */
+  packing_share: number;
+  /** Value in EUR, used when a call names none. */
+  value: string;
+  /** Weight in kilograms, used when a call names none. */
+  weight: number;
+  /** Width in centimetres. */
+  width: number;
+}
+
+/** Every package of the account. */
+export interface PackageList {
+  /** The default one first, then the newest. */
+  items: Array<Package>;
+}
+
 /** One page of a list of OrderSummary. */
 export interface PagedOrderSummary {
   /** Rows that match in total, not only on this page. */
   count: number;
   /** The rows of this page. */
   items: Array<OrderSummary>;
+}
+
+/** One page of a list of SavedAddress. */
+export interface PagedSavedAddress {
+  /** Rows that match in total, not only on this page. */
+  count: number;
+  /** The rows of this page. */
+  items: Array<SavedAddress>;
 }
 
 /** The way of one parcel. */
@@ -624,6 +834,34 @@ export interface Refund {
   fee?: Money | null;
 }
 
+/** An address of My Addresses. */
+export interface SavedAddress {
+  /** Street, house and flat. */
+  address: string;
+  /** City. */
+  city: string;
+  /** Person the courier asks for. */
+  contact_name: string;
+  /** Two-letter country code. */
+  country: string;
+  /** Email address. */
+  email: string;
+  /** Address id. */
+  id: string;
+  /** True for the default recipient. */
+  is_default_recipient: boolean;
+  /** True for the sender of every order that names none. */
+  is_default_sender: boolean;
+  /** Phone number. */
+  phone: string;
+  /** Postcode. */
+  postcode: string;
+  /** Company name. */
+  company?: string | null;
+  /** County or region. */
+  county?: string | null;
+}
+
 /** A locker or parcel shop. */
 export interface ServicePoint {
   /** Street and number. */
@@ -646,11 +884,11 @@ export interface ServicePoint {
   type: Open<ServicePointType>;
   /** Often opening hours or how to find it. */
   description?: string | null;
-  /** Kilometres from the address of the order. */
+  /** Kilometres from the address of the order, or from the spot you sent. */
   distance_km?: number | null;
 }
 
-/** The points this order can use, nearest first. A side where the courier comes to the door is empty. */
+/** The points this order can use, nearest first. A side where the courier comes to the door is empty, and so is one without an address. */
 export interface ServicePoints {
   /** Where the recipient can collect it. */
   consignee_points: Array<ServicePoint>;
@@ -768,6 +1006,22 @@ export interface WebhookWithSecret {
   url: string;
 }
 
+/** Options of listAddresses. */
+export interface ListAddressesQuery {
+  /** Rows per page, at most 100. */
+  limit?: number;
+  /** Rows to skip, at most 100000. */
+  offset?: number;
+}
+
+/** Options of findAddresses. */
+export interface FindAddressesQuery {
+  /** Only addresses in this country: a two-letter code. */
+  country?: string | null;
+  /** Most addresses to return. */
+  limit?: number;
+}
+
 /** Options of listOrders. */
 export interface ListOrdersQuery {
   /** Text in the id, reference, names or cities. */
@@ -798,6 +1052,16 @@ export interface GetLabelQuery {
   orders?: ReadonlyArray<string>;
   /** `customs_invoice` is the paper that travels with a parcel across the EU border. */
   document?: "label" | "customs_invoice";
+}
+
+/** Options of listServicePoints. */
+export interface ListServicePointsQuery {
+  /** Look around this spot, not around the address. Send it with `longitude`. */
+  latitude?: number | null;
+  /** Look around this spot, not around the address. Send it with `latitude`. */
+  longitude?: number | null;
+  /** Most points for each side. */
+  limit?: number;
 }
 
 /** Options of getTracking. */
@@ -836,6 +1100,51 @@ export class Operations {
   constructor(protected readonly send: Send) {}
 
   /**
+   * List saved addresses.
+   *
+   * The addresses of My Addresses, the default sender first, then the newest. To send from one, put it in `shipper` of a price or an order.
+   */
+  listAddresses(query: ListAddressesQuery = {}, options?: RequestOptions): Promise<PagedSavedAddress> {
+    return this.send("GET", "/api/v2/addresses", "json", { query, options });
+  }
+
+  /**
+   * Save an address.
+   *
+   * Add an address to My Addresses. One you already have is not saved twice: the answer is the saved one.
+   */
+  createAddress(body: AddressCreate, options?: RequestOptions): Promise<SavedAddress> {
+    return this.send("POST", "/api/v2/addresses", "json", { body, options });
+  }
+
+  /**
+   * Find an address.
+   *
+   * Addresses that match a text, with their coordinates: for a search box above a map of lockers. Data © OpenStreetMap contributors.
+   */
+  findAddresses(query: string, filters: FindAddressesQuery = {}, options?: RequestOptions): Promise<FoundAddresses> {
+    return this.send("GET", "/api/v2/addresses/search", "json", { query: { query, ...filters }, options });
+  }
+
+  /**
+   * Delete a saved address.
+   *
+   * Take an address out of My Addresses. Orders you already made keep their addresses.
+   */
+  deleteAddress(address_id: string, options?: RequestOptions): Promise<void> {
+    return this.send("DELETE", "/api/v2/addresses/{address_id}", "nothing", { path: [address_id], options });
+  }
+
+  /**
+   * Change a saved address.
+   *
+   * Send only what changes. Orders you already made keep their addresses.
+   */
+  updateAddress(address_id: string, body: AddressUpdate = {}, options?: RequestOptions): Promise<SavedAddress> {
+    return this.send("PUT", "/api/v2/addresses/{address_id}", "json", { path: [address_id], body, options });
+  }
+
+  /**
    * Get the balance.
    *
    * Your balance and what a payment can use now.
@@ -860,6 +1169,8 @@ export class Operations {
    *
    * - **Without `pay`** the order is saved unpaid, with the status `draft`, and nothing is charged. Its answer has no `label` and no `tracking_url`.
    *   An order nobody pays is deleted after 14 days.
+   * - **Recipient not known yet:** without `pay` a `consignee` with only its `country` is enough. Send the rest with `PUT /orders/{order}`; the price can
+   *   change with the postcode. Until the recipient is complete paying is a 409, and `errors` names every missing field.
    * - **Left out:** `shipper` comes from your default sender in My Addresses, and `parcels`, or part of a parcel, from your default package in
    *   My Packages. Without that default the order is refused, nothing is saved or charged, and the error names every missing field.
    * - **No double orders:** the same `reference` again returns the first order and charges nothing, while that order is unpaid or waits for the courier.
@@ -889,6 +1200,8 @@ export class Operations {
    * Change an unpaid order.
    *
    * Send only what changes. The answer is the order with its new price. A paid order cannot be changed.
+   *
+   * When the address or the parcels leave an order without a service, its next change needs a `transportation_type`.
    */
   updateOrder(order: string, body: OrderUpdate = {}, options?: RequestOptions): Promise<Order> {
     return this.send("PUT", "/api/v2/orders/{order}", "json", { path: [order], body, absent: absent.Order(), options });
@@ -922,11 +1235,64 @@ export class Operations {
    * Pay from your balance, and from your saved card what the balance does not cover. The answer is the paid order with its `label`.
    *
    * - **Lockers:** send the points your customer chose as `shipper_point` and `consignee_point`. An order that needs a point and has none is a 409.
+   * - **An incomplete order** is a 409, and `errors` names every missing or wrong field.
    * - **A refused payment** is a 402: nothing is charged, and the order stays unpaid with the chosen points.
    * - **202:** the payment is not confirmed yet. Do not pay again, read the order.
    */
   payOrder(order: string, body: OrderPay = {}, options?: WriteOptions): Promise<OrderReceipt> {
     return this.send("POST", "/api/v2/orders/{order}/pay", "json", { path: [order], body, absent: absent.OrderReceipt(), keyed: true, options });
+  }
+
+  /**
+   * List packages.
+   *
+   * The packages of My Packages. `POST /packages/estimate` packs your products into them.
+   */
+  listPackages(options?: RequestOptions): Promise<PackageList> {
+    return this.send("GET", "/api/v2/packages", "json", { options });
+  }
+
+  /**
+   * Save a package.
+   *
+   * Add a package to My Packages.
+   */
+  createPackage(body: PackageCreate, options?: RequestOptions): Promise<Package> {
+    return this.send("POST", "/api/v2/packages", "json", { body, options });
+  }
+
+  /**
+   * Estimate the parcels.
+   *
+   * Which parcels your products travel in: send the products, and use the answer as `parcels` of a price or an order, with the same `currency`.
+   * Nothing is saved.
+   *
+   * - **The package:** the smallest one of My Packages that holds all products by volume, less its `packing_share`, and is as long as the longest one.
+   * - **More than one parcel:** when no package holds them all, the largest is filled first. A parcel weighs at most 30 kg, unless one product alone is
+   *   heavier. A product that fits no package is a parcel of its own size.
+   * - **No packages in My Packages:** the products are stacked, and each parcel has the size of its stack, up to 30 kg.
+   * - **A product without all three sizes:** all products are one parcel in your default package. Without a default package that is a 422.
+   */
+  estimateParcels(body: ItemsToPack, options?: RequestOptions): Promise<EstimatedParcels> {
+    return this.send("POST", "/api/v2/packages/estimate", "json", { body, readOnly: true, options });
+  }
+
+  /**
+   * Delete a package.
+   *
+   * Take a package out of My Packages. Orders you already made keep their parcels.
+   */
+  deletePackage(package_id: string, options?: RequestOptions): Promise<void> {
+    return this.send("DELETE", "/api/v2/packages/{package_id}", "nothing", { path: [package_id], options });
+  }
+
+  /**
+   * Change a package.
+   *
+   * Send only what changes. Orders you already made keep their parcels.
+   */
+  updatePackage(package_id: string, body: PackageUpdate = {}, options?: RequestOptions): Promise<Package> {
+    return this.send("PUT", "/api/v2/packages/{package_id}", "json", { path: [package_id], body, options });
   }
 
   /**
@@ -945,9 +1311,11 @@ export class Operations {
    * Find lockers for an order.
    *
    * The lockers and parcel shops this order can use, within 10 km of each address, nearest first. Send the chosen `id`s when you pay.
+   *
+   * With `latitude` and `longitude` both sides are searched around that spot, for example one from `GET /addresses/search`.
    */
-  listServicePoints(order: string, options?: RequestOptions): Promise<ServicePoints> {
-    return this.send("GET", "/api/v2/service-points", "json", { query: { order }, options });
+  listServicePoints(order: string, options?: RequestOptions, query: ListServicePointsQuery = {}): Promise<ServicePoints> {
+    return this.send("GET", "/api/v2/service-points", "json", { query: { order, ...query }, options });
   }
 
   /**

@@ -49,8 +49,11 @@ async function withoutWaiting(run) {
 function callCase(client, { request, arguments: values, options, operationId }) {
   const args = [...values];
   if (request.body) args.push(request.body);
-  if (Object.keys(options).length) args.push(options);
-  return client[camel(operationId)](...args, { idempotencyKey: request.idempotencyKey });
+  const filters = Object.keys(options).length ? [options] : [];
+  const settings = [{ idempotencyKey: request.idempotencyKey }];
+  // These filters came after release 1.0.0, so they follow the settings.
+  const rest = operationId === "list_service_points" ? [settings, filters] : [filters, settings];
+  return client[camel(operationId)](...args, ...rest.flat());
 }
 
 function assertRequest({ url, init }, expected) {
