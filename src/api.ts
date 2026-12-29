@@ -1,6 +1,6 @@
 import type { RequestOptions, Send, WriteOptions } from "./transport.js";
 
-export const SDK_VERSION = "1.1.0";
+export const SDK_VERSION = "1.2.0";
 export const API_VERSION = "2.0.0";
 
 /** Known values, plus any the API adds later. */
@@ -280,6 +280,8 @@ export interface OrderUpdate {
   currency?: string | null;
   /** Replaces the whole declaration. */
   customs?: CustomsInput | null;
+  /** Parcels or pallets. Send `parcels` to match. */
+  package_type?: PackageType | null;
   /** Replaces every parcel. */
   parcels?: ReadonlyArray<Parcel> | null;
   /** Your own number for the order. */
