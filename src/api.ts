@@ -1,6 +1,6 @@
 import type { RequestOptions, Send, WriteOptions } from "./transport.js";
 
-export const SDK_VERSION = "1.2.0";
+export const SDK_VERSION = "1.3.0";
 export const API_VERSION = "2.0.0";
 
 /** Known values, plus any the API adds later. */
@@ -28,7 +28,7 @@ export type LabelFormat = "pdf" | "zpl" | "qr";
 export type LabelSize = "A4" | "A5" | "A6";
 
 /** Where an order was made. */
-export type OrderSource = "web" | "api" | "woocommerce" | "prestashop" | "shopify" | "etsy" | "bigcommerce" | "odoo";
+export type OrderSource = "web" | "api" | "woocommerce" | "prestashop" | "shopify" | "etsy" | "bigcommerce" | "odoo" | "ebay" | "magento" | "opencart" | "wix";
 
 /** Where an order stands. `draft` is not paid yet, `in_queue` is paid and being booked, `new` is booked. */
 export type OrderStatus = "draft" | "in_queue" | "new" | "in_transit" | "partially_completed" | "completed" | "rejected" | "cancelled" | "refunded";
